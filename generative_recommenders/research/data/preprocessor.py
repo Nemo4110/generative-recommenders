@@ -430,6 +430,28 @@ class AmazonDataProcessor(DataProcessor):
         return num_unique_items
 
 
+class PreparedAmazonSequenceDataProcessor(DataProcessor):
+    """Loads an adapter-prepared sequence CSV without downloading raw data."""
+
+    def __init__(self, prefix: str, expected_num_unique_items: int) -> None:
+        super().__init__(
+            prefix,
+            expected_num_unique_items=expected_num_unique_items,
+            expected_max_item_id=None,
+        )
+
+    def preprocess_rating(self) -> int:
+        output_path = self.output_format_csv()
+        if not self.file_exists(output_path):
+            raise FileNotFoundError(
+                "Prepared Amazon sequence input is missing: "
+                f"{output_path}. Run the project Amazon 2014 HSTU adapter first."
+            )
+        expected_num_unique_items = self.expected_num_unique_items()
+        assert expected_num_unique_items is not None
+        return expected_num_unique_items
+
+
 def get_common_preprocessors() -> Dict[
     str,
     Union[AmazonDataProcessor, MovielensDataProcessor, MovielensSyntheticDataProcessor],
@@ -467,10 +489,20 @@ def get_common_preprocessors() -> Dict[
         prefix="amzn_books",
         expected_num_unique_items=695762,
     )
+    amzn_beauty_dp = PreparedAmazonSequenceDataProcessor(
+        prefix="amzn-beauty",
+        expected_num_unique_items=12_101,
+    )
+    amzn_toys_dp = PreparedAmazonSequenceDataProcessor(
+        prefix="amzn-toys",
+        expected_num_unique_items=11_924,
+    )
     return {
         "ml-1m": ml_1m_dp,
         "ml-20m": ml_20m_dp,
         "ml-1b": ml_1b_dp,
         "ml-3b": ml_3b_dp,
         "amzn-books": amzn_books_dp,
+        "amzn-beauty": amzn_beauty_dp,
+        "amzn-toys": amzn_toys_dp,
     }

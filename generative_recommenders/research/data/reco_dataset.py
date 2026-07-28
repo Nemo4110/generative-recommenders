@@ -86,7 +86,11 @@ def get_reco_dataset(
             ignore_last_n=0,
             chronological=chronological,
         )
-    elif dataset_name == "amzn-books":
+    elif dataset_name in {
+        "amzn-books",
+        "amzn-beauty",
+        "amzn-toys",
+    }:
         dp = get_common_preprocessors()[dataset_name]
         train_dataset = DatasetV2(
             ratings_file=dp.output_format_csv(),
@@ -161,7 +165,8 @@ def get_reco_dataset(
         for x in all_item_ids:
             assert x > 0, "x in all_item_ids should be positive"
     else:
-        # expected_max_item_id and item_features are not set for Amazon datasets.
+        # expected_max_item_id and item_features are not set for Amazon datasets
+        # or locally prepared Amazon 2014 adapters.
         # pyrefly: ignore [bad-assignment]
         item_features = None
         max_item_id = dp.expected_num_unique_items()
