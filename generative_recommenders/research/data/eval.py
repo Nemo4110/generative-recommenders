@@ -70,6 +70,47 @@ def get_eval_state(
     )
 
 
+def ranking_metrics_from_ranks(
+    eval_ranks: torch.Tensor,
+    device: Union[int, torch.device],
+) -> Dict[str, torch.Tensor]:
+    zeros = torch.zeros(1, dtype=torch.float32, device=device)
+
+    def ndcg_at(k: int) -> torch.Tensor:
+        return torch.where(
+            eval_ranks <= k,
+            torch.div(1.0, torch.log2(eval_ranks + 1)),
+            zeros,
+        )
+
+    def mrr_at(k: int) -> torch.Tensor:
+        return torch.where(
+            eval_ranks <= k,
+            torch.div(1.0, eval_ranks),
+            zeros,
+        )
+
+    return {
+        "ndcg@1": ndcg_at(1),
+        "ndcg@5": ndcg_at(5),
+        "ndcg@10": ndcg_at(10),
+        "ndcg@50": ndcg_at(50),
+        "ndcg@100": ndcg_at(100),
+        "ndcg@200": ndcg_at(200),
+        "hr@1": (eval_ranks <= 1),
+        "hr@5": (eval_ranks <= 5),
+        "hr@10": (eval_ranks <= 10),
+        "hr@50": (eval_ranks <= 50),
+        "hr@100": (eval_ranks <= 100),
+        "hr@200": (eval_ranks <= 200),
+        "hr@500": (eval_ranks <= 500),
+        "hr@1000": (eval_ranks <= 1000),
+        "mrr@5": mrr_at(5),
+        "mrr@10": mrr_at(10),
+        "mrr": torch.div(1.0, eval_ranks),
+    }
+
+
 @torch.inference_mode  # pyre-ignore [56]
 def eval_metrics_v2_from_tensors(
     eval_state: EvalState,
@@ -161,41 +202,7 @@ def eval_metrics_v2_from_tensors(
     )
     eval_ranks = torch.where(eval_rank_indices == k, MAX_K + 1, eval_rank_indices + 1)
 
-    output = {
-        "ndcg@1": torch.where(
-            eval_ranks <= 1,
-            torch.div(1.0, torch.log2(eval_ranks + 1)),
-            torch.zeros(1, dtype=torch.float32, device=device),
-        ),
-        "ndcg@10": torch.where(
-            eval_ranks <= 10,
-            torch.div(1.0, torch.log2(eval_ranks + 1)),
-            torch.zeros(1, dtype=torch.float32, device=device),
-        ),
-        "ndcg@50": torch.where(
-            eval_ranks <= 50,
-            torch.div(1.0, torch.log2(eval_ranks + 1)),
-            torch.zeros(1, dtype=torch.float32, device=device),
-        ),
-        "ndcg@100": torch.where(
-            eval_ranks <= 100,
-            torch.div(1.0, torch.log2(eval_ranks + 1)),
-            torch.zeros(1, dtype=torch.float32, device=device),
-        ),
-        "ndcg@200": torch.where(
-            eval_ranks <= 200,
-            torch.div(1.0, torch.log2(eval_ranks + 1)),
-            torch.zeros(1, dtype=torch.float32, device=device),
-        ),
-        "hr@1": (eval_ranks <= 1),
-        "hr@10": (eval_ranks <= 10),
-        "hr@50": (eval_ranks <= 50),
-        "hr@100": (eval_ranks <= 100),
-        "hr@200": (eval_ranks <= 200),
-        "hr@500": (eval_ranks <= 500),
-        "hr@1000": (eval_ranks <= 1000),
-        "mrr": torch.div(1.0, eval_ranks),
-    }
+    output = ranking_metrics_from_ranks(eval_ranks, device=device)
     if target_ratings is not None:
         target_ratings = target_ratings.squeeze(1)  # [B]
         output["ndcg@10_>=4"] = torch.where(
